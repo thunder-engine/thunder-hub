@@ -8,7 +8,7 @@ class Settings : public QObject {
 
     Q_PROPERTY(QString sdkDir READ sdkDir WRITE setSdkDir NOTIFY sdkDirChanged FINAL)
     Q_PROPERTY(QString tempDir READ tempDir WRITE setTempDir NOTIFY tempDirChanged FINAL)
-    Q_PROPERTY(QString projectsDir READ projectsDir WRITE setProjectsDir NOTIFY tempDirChanged FINAL)
+    Q_PROPERTY(QString projectsDir READ projectsDir WRITE setProjectsDir NOTIFY projectsDirChanged FINAL)
 
 public:
     Settings();
