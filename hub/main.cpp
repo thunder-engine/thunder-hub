@@ -8,6 +8,7 @@
 #include "install/installmodel.h"
 #include "install/sdkmodel.h"
 #include "settings/settings.h"
+#include "settings/settingsexport.h"
 #include "update/update.h"
 
 int main(int argc, char *argv[]) {
@@ -16,6 +17,10 @@ int main(int argc, char *argv[]) {
     QCoreApplication::setOrganizationName(COMPANY_NAME);
     QCoreApplication::setApplicationName(PRODUCT_NAME);
     QCoreApplication::setApplicationVersion(PRODUCT_VERSION);
+
+    // Export Engine settings from QSettings to JSON format.
+    SettingsExport settingsExport;
+    settingsExport.exportEngineSettings();
 
     FeedManager feedManager;
     Update updateManager;
