@@ -29,6 +29,79 @@ namespace {
 
     const char *gName("name");
     const char *gSize("size");
+
+    // Name of the alternative editor introduced in the new engine release.
+    const char *gStudioName("Studio");
+
+    // Directory that contains the editor executables (or .app bundles on macOS)
+    // for the given SDK version directory.
+    QString editorDirectory(const QString &versionDir) {
+        QString result;
+#ifdef Q_OS_WIN
+        result = versionDir + "/windows/x86_64/bin";
+#elif defined(Q_OS_LINUX)
+        result = versionDir + "/linux/x86_64/bin";
+#elif defined(Q_OS_MACOS)
+        result = versionDir + "/macos/arm64";
+#endif
+        return result;
+    }
+
+    // Directory that contains the editor executables (or .app bundles on macOS),
+    // derived from the path to an editor executable.
+    QString editorDirectoryFromPath(const QString &editorPath) {
+        QString result;
+#ifdef Q_OS_MACOS
+        // <version>/macos/arm64/<Editor>.app/Contents/MacOS/<Editor>
+        result = QFileInfo(editorPath).absolutePath() + "/../../..";
+#else
+        // <version>/<platform>/<arch>/bin/<Editor>[.exe]
+        result = QFileInfo(editorPath).absolutePath();
+#endif
+        return result;
+    }
+
+    // Path to the legacy editor executable (EDITOR_NAME) in the given directory.
+    QString legacyEditorPath(const QString &editorDir) {
+        QString result;
+#ifdef Q_OS_WIN
+        result = editorDir + "/" + EDITOR_NAME + ".exe";
+#elif defined(Q_OS_LINUX)
+        result = editorDir + "/" + EDITOR_NAME;
+#elif defined(Q_OS_MACOS)
+        result = editorDir + "/" + EDITOR_NAME + ".app/Contents/MacOS/" + EDITOR_NAME;
+#endif
+        return result;
+    }
+
+    // Path to the preferred editor executable in the given directory.
+    // Prefers the alternative editor (Studio), falls back to the legacy editor
+    // (EDITOR_NAME). Returns an empty string if neither editor is present.
+    QString findEditor(const QString &editorDir) {
+        if(editorDir.isEmpty()) {
+            return QString();
+        }
+
+        QString studio;
+#ifdef Q_OS_WIN
+        studio = editorDir + "/" + gStudioName + ".exe";
+#elif defined(Q_OS_LINUX)
+        studio = editorDir + "/" + gStudioName;
+#elif defined(Q_OS_MACOS)
+        studio = editorDir + "/" + gStudioName + ".app/Contents/MacOS/" + gStudioName;
+#endif
+
+        if(!studio.isEmpty() && QFileInfo::exists(studio)) {
+            return studio;
+        }
+
+        QString legacy = legacyEditorPath(editorDir);
+        if(QFileInfo::exists(legacy)) {
+            return legacy;
+        }
+
+        return QString();
+    }
 }
 
 void Sdk::checkInstalled() {
@@ -38,18 +111,29 @@ void Sdk::checkInstalled() {
         {"macos", "macosx"}
     };
 
+    // The engine editor may be provided under the alternative name "Studio"
+    // (new engine releases) or under the legacy name EDITOR_NAME ("WorldEditor").
+    // Prefer "Studio" when it is present in the SDK, otherwise fall back to the
+    // legacy editor.
     if(path.isEmpty()) {
-        path = Settings::instance()->sdkDir() + "/" + version;
-#ifdef Q_OS_WINDOWS
-        path += QString("/windows/x86_64/bin/") + EDITOR_NAME + ".exe";
-#endif
-#ifdef Q_OS_LINUX
-        path += QString("/linux/x86_64/bin/") + EDITOR_NAME;
-#endif
-#ifdef Q_OS_MACOS
-        path += QString("/macos/arm64/") + EDITOR_NAME + ".app/Contents/MacOS/" + EDITOR_NAME;
-#endif
+        QString editorDir = editorDirectory(Settings::instance()->sdkDir() + "/" + version);
+        path = findEditor(editorDir);
+        if(path.isEmpty()) {
+            // Neither editor is present; keep a well-formed path so that the
+            // SDK root can still be derived below.
+            path = legacyEditorPath(editorDir);
+        }
+    } else {
+        // Re-detect the editor for SDKs restored from settings or located
+        // manually, so that a newly available "Studio" is preferred over the
+        // legacy editor.
+        QString detected = findEditor(editorDirectoryFromPath(path));
+        if(!detected.isEmpty()) {
+            path = detected;
+        }
     }
+
+    editor = QFileInfo(path).completeBaseName();
 
     installed = QFileInfo::exists(path);
     root = QFileInfo(path).path() + "/../../../";
@@ -307,19 +391,22 @@ QStringList InstallModel::installedModules(const QString &version) {
 }
 
 void InstallModel::locateSdk() {
-    QString name(EDITOR_NAME);
+    // Allow locating either the alternative editor (Studio) or the legacy one
+    // (EDITOR_NAME), since both may be present during the transition period.
+    QString filter;
 #ifdef Q_OS_WIN
-    name += ".exe";
+    filter = tr("Thunder Engine Editor") + " (" + gStudioName + ".exe " + EDITOR_NAME + ".exe)";
+#elif defined(Q_OS_MACOS)
+    filter = tr("Thunder Engine Editor") + " (" + gStudioName + ".app " + EDITOR_NAME + ".app)";
+#else
+    filter = tr("Thunder Engine Editor") + " (" + gStudioName + " " + EDITOR_NAME + ")";
 #endif
 
-#ifdef Q_OS_MACOS
-    name += ".app";
-#endif
-
-    QString path = QFileDialog::getOpenFileName(nullptr, tr("Locate the ") + EDITOR_NAME, Settings::instance()->sdkDir(), name);
+    QString path = QFileDialog::getOpenFileName(nullptr, tr("Locate the Thunder Engine Editor"), Settings::instance()->sdkDir(), filter);
     if(!path.isEmpty()) {
 #ifdef Q_OS_MACOS
-        path += QString("/Contents/MacOS/") + EDITOR_NAME;
+        // The user selects the .app bundle; resolve the executable inside it.
+        path += QString("/Contents/MacOS/") + QFileInfo(path).completeBaseName();
 #endif
         QFileInfo info(path);
 

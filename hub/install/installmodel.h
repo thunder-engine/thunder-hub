@@ -34,6 +34,8 @@ struct Sdk {
 
     QString path;
 
+    QString editor;
+
     QString root;
 
     QString version;
