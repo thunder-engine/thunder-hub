@@ -12,6 +12,8 @@ Window {
     height: 720
     visible: true
 
+    title: PRODUCT_NAME + " " + PRODUCT_VERSION + " " + GIT_HASH
+
     Theme {
         id: theme
     }
