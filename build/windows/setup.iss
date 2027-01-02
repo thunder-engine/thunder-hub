@@ -3,7 +3,9 @@
 ; Non-commercial use only
 
 #define MyAppName "Thunder Hub"
-#define MyAppVersion "2026.1"
+#ifndef MyAppVersion
+    !define MyAppVersion "2027.2"
+#endif
 #define MyAppURL "https://thunderengine.org/"
 #define MyAppExeName "ThunderHub.exe"
 

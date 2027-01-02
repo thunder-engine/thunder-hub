@@ -17,7 +17,6 @@ on:
 env:
   QT_VERSION: 6.8.3
   QTCREATOR_VERSION: 16.0.2
-  VERSION: 2027.1
   THUNDER_RELEASE: ${{ startsWith(github.ref, 'refs/tags/2') }}
 
 jobs:
@@ -29,11 +28,19 @@ jobs:
       release: ${{ steps.get-version.outputs.release }}
 
     steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
     - name: Get version
       id: get-version
       run: |
-        if [[ "$THUNDER_RELEASE" == 'true' ]]; then echo "version=${VERSION}" >> $GITHUB_OUTPUT ; fi
-        if [[ "$THUNDER_RELEASE" != 'true' ]]; then echo "version=${VERSION}-SNAPSHOT" >> $GITHUB_OUTPUT ; fi
+        # The git tag is the single source of truth for release builds.
+        VERSION="$(git describe --tags --exact-match 2>/dev/null || true)"
+        if [ -z "$VERSION" ]; then
+          # Dev build: fall back to the version stored in the project file.
+          VERSION="$(sed -n 's/.*PRODUCT_VERSION:.*"\([^"]*\)".*/\1/p' thunder-hub.qbs)"
+        fi
+        echo "version=${VERSION}" >> $GITHUB_OUTPUT
         echo "release=${THUNDER_RELEASE}" >> $GITHUB_OUTPUT
         
   linux:
@@ -64,7 +71,7 @@ jobs:
         qbs setup-qt --detect
         qbs config defaultProfile
         qbs config --list
-  
+
     - name: Build Thunder Hub
       run: |
         qbs install --all-products config:release
@@ -109,16 +116,16 @@ jobs:
         qbs setup-toolchains --detect
         qbs setup-qt ${QT_PATH}/qmake.exe qt
         qbs config --list
-    
+
     - name: Build Thunder Hub
       run: |
         qbs install --all-products config:release profile:qt
-    
+
     - name: Compile Inno Setup script
       uses: Minionguyjpro/Inno-Setup-Action@v1.2.7
       with:
         path: build/windows/setup.iss
-        options: /O+
+        options: /DMyAppVersion=${{ needs.version.outputs.version }} /O+
     
     - name: Upload Thunder Hub
       uses: actions/upload-artifact@v4

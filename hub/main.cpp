@@ -37,6 +37,9 @@ int main(int argc, char *argv[]) {
     context->setContextProperty("feedManager", &feedManager);
     context->setContextProperty("updateManager", &updateManager);
     context->setContextProperty("settingsManager", Settings::instance());
+    context->setContextProperty("PRODUCT_NAME", PRODUCT_NAME);
+    context->setContextProperty("PRODUCT_VERSION", PRODUCT_VERSION);
+    context->setContextProperty("GIT_HASH", GIT_HASH);
 
     engine.load(QUrl("qrc:/qml/Startup.qml"));
 
